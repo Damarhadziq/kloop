@@ -312,6 +312,11 @@
   from { opacity: 1; transform: scale(1); }
   to { opacity: 0; transform: scale(1.08); }
 }
+@keyframes code-box-fill {
+  0% { transform: scale(0.82); opacity: 0.35; }
+  65% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; }
 }

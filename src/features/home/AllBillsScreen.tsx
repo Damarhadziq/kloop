@@ -1,20 +1,22 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Skeleton, useSimulatedLoading } from '@/components/skeletons'
-import { Badge, PullToRefresh, RoundIconButton, useScrollBarOnScroll } from '@/components/ui'
-import { HOME_IMAGES, SCAN_ICONS, formatRupiah } from '@/services/bill.service'
+import { PullToRefresh, RoundIconButton } from '@/components/ui'
+import { HOME_IMAGES, SCAN_ICONS } from '@/services/bill.service'
 import type { Bill } from '@/types'
 import { ActiveBillCard } from './ActiveBillCard'
 
-type BillFilterKey = 'all' | 'unreminded' | 'unpaid' | 'settled'
+type BillFilterKey = 'all' | 'unreminded' | 'unpaid'
 
 const FILTER_ICONS = {
+  semua: '/assets/semua-bill-icon.svg',
+  semuaAktif: '/assets/semua-bill-icon-aktif.svg',
   belumDitagih: '/assets/belum-ditagih-icon.svg',
   belumDitagihAktif: '/assets/belum-ditagih-icon-aktif.svg',
   belumLunas: '/assets/belum-lunas-icon.svg',
   belumLunasAktif: '/assets/belum-lunas-icon-aktif.svg',
 } as const
 
-const UI_ICONS: Record<'search' | 'clear' | 'all' | 'settled' | 'empty', ReactNode> = {
+const UI_ICONS: Record<'search' | 'clear' | 'empty', ReactNode> = {
   search: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
@@ -37,30 +39,6 @@ const UI_ICONS: Record<'search' | 'clear' | 'all' | 'settled' | 'empty', ReactNo
       <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   ),
-  all: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M19.5 3.5V20.5L17 19L14.5 20.5L12 19L9.5 20.5L7 19L4.5 20.5V3.5C4.5 2.67157 5.17157 2 6 2H18C18.8284 2 19.5 2.67157 19.5 3.5Z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d="M8.5 7.5H15.5M8.5 11.5H15.5M8.5 15.5H12.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  ),
-  settled: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M9 12.5L11 14.5L15.5 9.5"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  ),
   empty: (
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
@@ -79,23 +57,13 @@ const FILTER_CHIPS: readonly { key: BillFilterKey; label: string }[] = [
   { key: 'all', label: 'Semua' },
   { key: 'unreminded', label: 'Belum Ditagih' },
   { key: 'unpaid', label: 'Belum Lunas' },
-  { key: 'settled', label: 'Sudah Lunas' },
 ] as const
 
-function AllBillsSkeleton() {
+function BillCardsSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div role="status" aria-label="Memuat daftar tagihan" className="flex flex-col gap-[16px]">
-      <Skeleton className="h-[46px] w-full rounded-[12px]" tone="muted" />
-      <div className="flex items-center gap-[8px] overflow-hidden">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[34px] w-[108px] shrink-0 rounded-full" tone={i === 0 ? 'muted' : 'soft'} />
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-[10px]">
-        <Skeleton className="h-[64px] w-full rounded-[12px]" />
-        <Skeleton className="h-[64px] w-full rounded-[12px]" tone="muted" />
-      </div>
-      {[0, 1, 2].map((i) => (
+    <div role="status" aria-label="Memuat daftar tagihan" className="flex flex-col gap-[14px]">
+      <Skeleton className="h-[16px] w-[164px] rounded-[5px]" tone="muted" />
+      {Array.from({ length: count }, (_, i) => (
         <div
           key={i}
           className="flex w-full flex-col gap-[12px] rounded-[12px] border border-[#ECECEC] bg-white p-[12px]"
@@ -119,6 +87,20 @@ function AllBillsSkeleton() {
           </div>
         </div>
       ))}
+    </div>
+  )
+}
+
+function AllBillsSkeleton() {
+  return (
+    <div role="status" aria-label="Memuat daftar tagihan" className="flex flex-col gap-[16px]">
+      <Skeleton className="h-[46px] w-full rounded-[12px]" tone="muted" />
+      <div className="flex items-center gap-[8px] overflow-hidden">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-[34px] w-[112px] shrink-0 rounded-full" tone={i === 0 ? 'muted' : 'soft'} />
+        ))}
+      </div>
+      <BillCardsSkeleton count={3} />
     </div>
   )
 }
@@ -154,7 +136,25 @@ export function AllBillsScreen({
 
   const [query, setQuery] = useState('')
   const [activeFilter, setActiveFilter] = useState<BillFilterKey>('all')
-  const { onScroll: onChipScroll, scrollClassName: chipScrollClass } = useScrollBarOnScroll()
+  const [isFilterLoading, setIsFilterLoading] = useState(false)
+  const filterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (filterTimerRef.current) clearTimeout(filterTimerRef.current)
+    }
+  }, [])
+
+  const handleSelectFilter = (nextFilter: BillFilterKey) => {
+    if (nextFilter === activeFilter) return
+    setActiveFilter(nextFilter)
+    setIsFilterLoading(true)
+    if (filterTimerRef.current) clearTimeout(filterTimerRef.current)
+    filterTimerRef.current = setTimeout(() => {
+      setIsFilterLoading(false)
+      filterTimerRef.current = null
+    }, 340)
+  }
 
   const isBillSettled = (b: Bill) => b.participants.every((p) => p.paid)
   const hasUnremindedParticipant = (b: Bill) =>
@@ -166,7 +166,6 @@ export function AllBillsScreen({
       const settled = isBillSettled(b)
       if (activeFilter === 'unreminded' && (settled || !hasUnremindedParticipant(b))) return false
       if (activeFilter === 'unpaid' && settled) return false
-      if (activeFilter === 'settled' && !settled) return false
 
       if (!q) return true
       const matchTitle = b.title.toLowerCase().includes(q)
@@ -177,46 +176,24 @@ export function AllBillsScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bills, query, activeFilter, reminded])
 
-  const activeCount = useMemo(() => bills.filter((b) => !isBillSettled(b)).length, [bills])
-  const totalUnpaidAmount = useMemo(
-    () =>
-      bills.reduce(
-        (acc, b) =>
-          acc +
-          b.participants
-            .filter((p) => !p.paid)
-            .reduce((s, p) => s + (p.totalOwed || Math.round(b.total / Math.max(1, b.participants.length))), 0),
-        0,
-      ),
-    [bills],
-  )
+  const activeBills = useMemo(() => filteredBills.filter((b) => !isBillSettled(b)), [filteredBills])
+  const settledBills = useMemo(() => filteredBills.filter((b) => isBillSettled(b)), [filteredBills])
 
   const renderChipIcon = (key: BillFilterKey, active: boolean) => {
-    if (key === 'unreminded') {
-      return (
-        <img
-          src={active ? FILTER_ICONS.belumDitagihAktif : FILTER_ICONS.belumDitagih}
-          alt=""
-          aria-hidden
-          className="size-[16px] shrink-0"
-        />
-      )
-    }
-    if (key === 'unpaid') {
-      return (
-        <img
-          src={active ? FILTER_ICONS.belumLunasAktif : FILTER_ICONS.belumLunas}
-          alt=""
-          aria-hidden
-          className="size-[16px] shrink-0"
-        />
-      )
-    }
-    return (
-      <span className={active ? 'text-white' : 'text-[#054131]'}>
-        {key === 'all' ? UI_ICONS.all : UI_ICONS.settled}
-      </span>
-    )
+    const src =
+      key === 'all'
+        ? active
+          ? FILTER_ICONS.semuaAktif
+          : FILTER_ICONS.semua
+        : key === 'unreminded'
+          ? active
+            ? FILTER_ICONS.belumDitagihAktif
+            : FILTER_ICONS.belumDitagih
+          : active
+            ? FILTER_ICONS.belumLunasAktif
+            : FILTER_ICONS.belumLunas
+
+    return <img src={src} alt="" aria-hidden className="size-[16px] shrink-0" />
   }
 
   return (
@@ -227,10 +204,12 @@ export function AllBillsScreen({
           <header className="flex items-center justify-between gap-[10px]">
             <RoundIconButton label="Kembali ke beranda" src={SCAN_ICONS.back} onClick={onBack} skeleton="rounded-[5px]" />
             <div className="flex min-w-0 flex-1 items-center justify-center gap-[6px]">
-              <h1 className="truncate font-['Outfit:Medium'] text-[18px] leading-[normal] font-medium tracking-[-0.2px] text-[#054131]">
+              <h1 className="truncate font-['Outfit'] text-[18px] leading-[normal] font-medium tracking-[-0.2px] text-[#054131]">
                 Tagihan Berjalan
               </h1>
-              <Badge>{bills.length} Bill</Badge>
+              <span className="flex size-[20px] shrink-0 items-center justify-center rounded-[4px] bg-[#f2f3e6] text-center font-['Outfit'] text-[12px] font-medium tabular-nums text-[#a6bb18]">
+                {bills.length}
+              </span>
             </div>
             <span className="size-[40px] shrink-0" aria-hidden />
           </header>
@@ -247,26 +226,25 @@ export function AllBillsScreen({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Cari nama tempat atau nama teman..."
-                  className="min-w-0 flex-1 bg-transparent font-['Outfit:Regular'] text-[14px] text-[#054131] outline-none placeholder:text-[#8e8e8e]"
+                  className="min-w-0 flex-1 bg-transparent font-['Outfit'] text-[14px] text-[#054131] outline-none placeholder:text-[#8e8e8e]"
                 />
                 {query && (
                   <button
                     type="button"
                     aria-label="Hapus pencarian"
                     onClick={() => setQuery('')}
-                    className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#f2f3e6] text-[#054131] transition hover:bg-[#e8ead2]"
+                    className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-[#f2f3e6] text-[#054131] transition hover:bg-[#e8ead2] active:scale-95"
                   >
                     {UI_ICONS.clear}
                   </button>
                 )}
               </div>
 
-              {/* Payment Status Filter Chips */}
+              {/* Payment Status Filter Chips (3 chips, horizontal, no scrollbar) */}
               <div
                 role="tablist"
                 aria-label="Filter status tagihan"
-                onScroll={onChipScroll}
-                className={`flex items-center gap-[8px] overflow-x-auto pb-[4px] ${chipScrollClass}`}
+                className="flex items-center gap-[8px] overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
               >
                 {FILTER_CHIPS.map((chip) => {
                   const active = activeFilter === chip.key
@@ -276,8 +254,8 @@ export function AllBillsScreen({
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setActiveFilter(chip.key)}
-                      className={`flex shrink-0 items-center gap-[6px] rounded-full border px-[12px] py-[7px] font-['Outfit:Medium'] text-[13px] font-medium transition duration-200 active:scale-95 ${
+                      onClick={() => handleSelectFilter(chip.key)}
+                      className={`flex shrink-0 items-center gap-[6px] rounded-full border px-[12px] py-[7px] font-['Outfit'] text-[13px] font-medium transition duration-200 active:scale-95 ${
                         active
                           ? 'border-[#a6bb18] bg-[#a6bb18] text-white'
                           : 'border-[#ececec] bg-white text-[#054131] hover:border-[#a6bb18] hover:bg-[#fefef8]'
@@ -290,67 +268,89 @@ export function AllBillsScreen({
                 })}
               </div>
 
-              {/* Summary Stats Cards */}
-              <div className="grid grid-cols-2 gap-[10px]">
-                <div className="flex flex-col gap-[4px] rounded-[12px] border border-[#ececec] bg-[#fefef8] p-[12px]">
-                  <span className="font-['Outfit:Regular'] text-[12px] text-[#8e8e8e]">Belum Lunas</span>
-                  <span className="font-['Outfit:SemiBold'] text-[18px] font-semibold tabular-nums text-[#054131]">
-                    {activeCount} Sesi Bill
-                  </span>
-                </div>
-                <div className="flex flex-col gap-[4px] rounded-[12px] border border-[#ececec] bg-[#f2f3e6]/65 p-[12px]">
-                  <span className="font-['Outfit:Regular'] text-[12px] text-[#8e8e8e]">Sisa Piutang Teman</span>
-                  <span className="truncate font-['Outfit:SemiBold'] text-[18px] font-semibold tabular-nums text-[#a6bb18]">
-                    {formatRupiah(totalUnpaidAmount)}
-                  </span>
-                </div>
-              </div>
+              {/* Bills List (with skeleton transition when switching filter chips) */}
+              {isFilterLoading ? (
+                <BillCardsSkeleton count={2} />
+              ) : (
+                <div className="flex flex-col gap-[14px]">
+                  <div className="flex items-center justify-between">
+                    <p className="font-['Outfit'] text-[12px] text-[#8e8e8e]">
+                      Menampilkan {filteredBills.length} dari {bills.length} tagihan
+                    </p>
+                    {(query || activeFilter !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuery('')
+                          if (activeFilter !== 'all') handleSelectFilter('all')
+                        }}
+                        className="font-['Outfit'] text-[12px] font-medium text-[#a6bb18] hover:underline active:scale-95"
+                      >
+                        Reset Filter
+                      </button>
+                    )}
+                  </div>
 
-              {/* Bills List */}
-              <div className="flex flex-col gap-[14px]">
-                <div className="flex items-center justify-between">
-                  <p className="font-['Outfit:Regular'] text-[12px] text-[#8e8e8e]">
-                    Menampilkan {filteredBills.length} dari {bills.length} tagihan
-                  </p>
-                  {(query || activeFilter !== 'all') && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuery('')
-                        setActiveFilter('all')
-                      }}
-                      className="font-['Outfit:Medium'] text-[12px] font-medium text-[#a6bb18] hover:underline"
-                    >
-                      Reset Filter
-                    </button>
+                  {filteredBills.length > 0 ? (
+                    <>
+                      {/* Active (Unsettled) Bills */}
+                      {activeBills.map((b) => (
+                        <ActiveBillCard
+                          key={b.id}
+                          bill={b}
+                          reminded={reminded}
+                          onRemind={onRemind}
+                          onTogglePaid={onTogglePaid}
+                          onOpenDetail={onOpenDetail}
+                        />
+                      ))}
+
+                      {/* Divider + Faded Settled Bills Section */}
+                      {settledBills.length > 0 && (
+                        <div className="mt-[6px] flex flex-col gap-[14px]">
+                          <div className="flex items-center gap-[10px]">
+                            <div className="h-px flex-1 bg-[#ececec]" />
+                            <div className="flex shrink-0 items-center gap-[6px]">
+                              <span className="font-['Outfit'] text-[12px] font-medium text-[#8e8e8e]">
+                                Tagihan Selesai
+                              </span>
+                              <span className="flex size-[18px] items-center justify-center rounded-[4px] bg-[#f2f3e6] text-center font-['Outfit'] text-[11px] font-medium tabular-nums text-[#8e8e8e]">
+                                {settledBills.length}
+                              </span>
+                            </div>
+                            <div className="h-px flex-1 bg-[#ececec]" />
+                          </div>
+
+                          <div className="flex flex-col gap-[14px] opacity-60 saturate-[0.7] transition-opacity duration-200">
+                            {settledBills.map((b) => (
+                              <ActiveBillCard
+                                key={b.id}
+                                bill={b}
+                                reminded={reminded}
+                                onRemind={onRemind}
+                                onTogglePaid={onTogglePaid}
+                                onOpenDetail={onOpenDetail}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-[10px] rounded-[14px] border border-dashed border-[#dedede] bg-[#fefef8] px-[20px] py-[36px] text-center">
+                      <div className="flex size-[48px] items-center justify-center rounded-full bg-[#f2f3e6] text-[#a6bb18]">
+                        {UI_ICONS.empty}
+                      </div>
+                      <p className="font-['Outfit'] text-[15px] font-medium text-[#054131]">
+                        Tagihan tidak ditemukan
+                      </p>
+                      <p className="max-w-[260px] font-['Outfit'] text-[13px] text-[#8e8e8e]">
+                        Tidak ada tagihan yang cocok dengan pencarian atau filter yang kamu pilih.
+                      </p>
+                    </div>
                   )}
                 </div>
-
-                {filteredBills.length > 0 ? (
-                  filteredBills.map((b) => (
-                    <ActiveBillCard
-                      key={b.id}
-                      bill={b}
-                      reminded={reminded}
-                      onRemind={onRemind}
-                      onTogglePaid={onTogglePaid}
-                      onOpenDetail={onOpenDetail}
-                    />
-                  ))
-                ) : (
-                  <div className="flex flex-col items-center justify-center gap-[10px] rounded-[14px] border border-dashed border-[#dedede] bg-[#fefef8] px-[20px] py-[36px] text-center">
-                    <div className="flex size-[48px] items-center justify-center rounded-full bg-[#f2f3e6] text-[#a6bb18]">
-                      {UI_ICONS.empty}
-                    </div>
-                    <p className="font-['Outfit:Medium'] text-[15px] font-medium text-[#054131]">
-                      Tagihan tidak ditemukan
-                    </p>
-                    <p className="max-w-[260px] font-['Outfit:Regular'] text-[13px] text-[#8e8e8e]">
-                      Tidak ada tagihan yang cocok dengan pencarian atau filter yang kamu pilih.
-                    </p>
-                  </div>
-                )}
-              </div>
+              )}
             </div>
           )}
         </div>
