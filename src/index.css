@@ -1,29 +1,46 @@
 @import 'tailwindcss';
 
+@theme {
+  --font-sans: 'Outfit', sans-serif;
+}
+
 @font-face {
   font-family: 'Courgette:Regular';
-  src: url('https://static.figma.com/font/Courgette-Regular_1') format('woff2');
+  src:
+    local('Courgette'),
+    local('Courgette-Regular'),
+    url('https://fonts.gstatic.com/s/courgette/v17/wEO_EBrAnc9BLjLQAUk1VvoK.woff2') format('woff2'),
+    url('https://static.figma.com/font/Courgette-Regular_1') format('woff2');
   font-style: normal;
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
   font-family: 'Outfit:Medium';
-  src: url('https://static.figma.com/font/Outfit_wght__2') format('woff2');
+  src:
+    local('Outfit'),
+    url('https://fonts.gstatic.com/s/outfit/v11/QGYvz_MVcBeNP4NJtEtq.woff2') format('woff2'),
+    url('https://static.figma.com/font/Outfit_wght__2') format('woff2');
   font-style: normal;
   font-weight: 500;
   font-display: swap;
 }
 @font-face {
   font-family: 'Outfit:Regular';
-  src: url('https://static.figma.com/font/Outfit_wght__2') format('woff2');
+  src:
+    local('Outfit'),
+    url('https://fonts.gstatic.com/s/outfit/v11/QGYvz_MVcBeNP4NJtEtq.woff2') format('woff2'),
+    url('https://static.figma.com/font/Outfit_wght__2') format('woff2');
   font-style: normal;
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
   font-family: 'Outfit:SemiBold';
-  src: url('https://static.figma.com/font/Outfit_wght__2') format('woff2');
+  src:
+    local('Outfit'),
+    url('https://fonts.gstatic.com/s/outfit/v11/QGYvz_MVcBeNP4NJtEtq.woff2') format('woff2'),
+    url('https://static.figma.com/font/Outfit_wght__2') format('woff2');
   font-style: normal;
   font-weight: 600;
   font-display: swap;
@@ -32,9 +49,22 @@
 @layer base {
   :root {
     color-scheme: light only;
+    font-family: 'Outfit', sans-serif;
+  }
+  *,
+  *::before,
+  *::after {
+    font-family: 'Outfit', sans-serif;
+  }
+  [class*="font-['Outfit"] {
+    font-family: 'Outfit', 'Outfit:Regular', 'Outfit:Medium', 'Outfit:SemiBold', sans-serif !important;
+  }
+  [class*="font-['Courgette"] {
+    font-family: 'Courgette', 'Courgette:Regular', cursive !important;
   }
   html {
     color-scheme: light only;
+    font-family: 'Outfit', sans-serif;
     scroll-behavior: smooth;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
@@ -42,7 +72,7 @@
     min-height: 100dvh;
   }
   body {
-    font-family: 'Outfit', 'Outfit:Regular', sans-serif;
+    font-family: 'Outfit', sans-serif;
     overscroll-behavior-y: contain;
     background: #f7f8f3;
     color: #054131;
@@ -52,7 +82,7 @@
   input,
   textarea,
   select {
-    font-family: 'Outfit', 'Outfit:Regular', sans-serif;
+    font-family: 'Outfit', sans-serif;
   }
   /* Tactile click/press feedback for every interactive & actionable element */
   button:not(:disabled),

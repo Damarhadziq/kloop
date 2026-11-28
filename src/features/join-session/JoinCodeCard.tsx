@@ -7,14 +7,14 @@ const PHASE_META: Record<SessionPhase, { label: string; badgeClass: string; hint
     hint: 'Teman bisa join pakai kode ini untuk langsung pilih menunya sendiri.',
   },
   locked: {
-    label: 'Mode Bayar',
+    label: 'Terkunci',
     badgeClass: 'bg-[#f2f3e6] text-[#054131]',
-    hint: 'Bagikan kode agar teman bisa cek rincian porsi & konfirmasi bayar tanpa add Circle.',
+    hint: 'Bagikan kode agar teman bisa melihat rincian porsi masing-masing tanpa perlu add Circle.',
   },
   settled: {
     label: 'Selesai',
     badgeClass: 'bg-[#2acb70]/12 text-[#2acb70]',
-    hint: 'Semua pembayaran pada sesi patungan ini sudah lunas.',
+    hint: 'Semua peserta pada sesi patungan ini sudah dikonfirmasi lunas.',
   },
 }
 

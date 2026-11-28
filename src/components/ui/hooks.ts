@@ -110,10 +110,10 @@ export function useScrollLock(active: boolean) {
 }
 
 const FONT_FACES = [
-  "400 16px 'Outfit:Regular'",
-  "500 16px 'Outfit:Medium'",
-  "600 16px 'Outfit:SemiBold'",
-  "16px 'Courgette:Regular'",
+  "400 16px 'Outfit'",
+  "500 16px 'Outfit'",
+  "600 16px 'Outfit'",
+  "400 16px 'Courgette'",
 ]
 
 export const loadFonts = () =>

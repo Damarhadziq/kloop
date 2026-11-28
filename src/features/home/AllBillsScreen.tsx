@@ -53,6 +53,8 @@ const UI_ICONS: Record<'search' | 'clear' | 'empty', ReactNode> = {
   ),
 }
 
+const SETTLED_PREVIEW_LIMIT = 3
+
 const FILTER_CHIPS: readonly { key: BillFilterKey; label: string }[] = [
   { key: 'all', label: 'Semua' },
   { key: 'unreminded', label: 'Belum Ditagih' },
@@ -136,6 +138,7 @@ export function AllBillsScreen({
 
   const [query, setQuery] = useState('')
   const [activeFilter, setActiveFilter] = useState<BillFilterKey>('all')
+  const [showAllSettled, setShowAllSettled] = useState(false)
   const [isFilterLoading, setIsFilterLoading] = useState(false)
   const filterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -148,6 +151,7 @@ export function AllBillsScreen({
   const handleSelectFilter = (nextFilter: BillFilterKey) => {
     if (nextFilter === activeFilter) return
     setActiveFilter(nextFilter)
+    setShowAllSettled(false)
     setIsFilterLoading(true)
     if (filterTimerRef.current) clearTimeout(filterTimerRef.current)
     filterTimerRef.current = setTimeout(() => {
@@ -178,6 +182,12 @@ export function AllBillsScreen({
 
   const activeBills = useMemo(() => filteredBills.filter((b) => !isBillSettled(b)), [filteredBills])
   const settledBills = useMemo(() => filteredBills.filter((b) => isBillSettled(b)), [filteredBills])
+  const visibleSettledBills = useMemo(
+    () => (showAllSettled ? settledBills : settledBills.slice(0, SETTLED_PREVIEW_LIMIT)),
+    [settledBills, showAllSettled],
+  )
+  const hiddenSettledCount = Math.max(0, settledBills.length - visibleSettledBills.length)
+  const displayedTotalCount = activeBills.length + visibleSettledBills.length
 
   const renderChipIcon = (key: BillFilterKey, active: boolean) => {
     const src =
@@ -275,13 +285,14 @@ export function AllBillsScreen({
                 <div className="flex flex-col gap-[14px]">
                   <div className="flex items-center justify-between">
                     <p className="font-['Outfit'] text-[12px] text-[#8e8e8e]">
-                      Menampilkan {filteredBills.length} dari {bills.length} tagihan
+                      Menampilkan {displayedTotalCount} dari {filteredBills.length} tagihan
                     </p>
                     {(query || activeFilter !== 'all') && (
                       <button
                         type="button"
                         onClick={() => {
                           setQuery('')
+                          setShowAllSettled(false)
                           if (activeFilter !== 'all') handleSelectFilter('all')
                         }}
                         className="font-['Outfit'] text-[12px] font-medium text-[#a6bb18] hover:underline active:scale-95"
@@ -293,7 +304,7 @@ export function AllBillsScreen({
 
                   {filteredBills.length > 0 ? (
                     <>
-                      {/* Active (Unsettled) Bills */}
+                      {/* Active (Unsettled) Bills — always show all */}
                       {activeBills.map((b) => (
                         <ActiveBillCard
                           key={b.id}
@@ -305,7 +316,7 @@ export function AllBillsScreen({
                         />
                       ))}
 
-                      {/* Divider + Faded Settled Bills Section */}
+                      {/* Divider + Faded Settled Bills Section (initially capped at 3 cards with expand button) */}
                       {settledBills.length > 0 && (
                         <div className="mt-[6px] flex flex-col gap-[14px]">
                           <div className="flex items-center gap-[10px]">
@@ -322,7 +333,7 @@ export function AllBillsScreen({
                           </div>
 
                           <div className="flex flex-col gap-[14px] opacity-60 saturate-[0.7] transition-opacity duration-200">
-                            {settledBills.map((b) => (
+                            {visibleSettledBills.map((b) => (
                               <ActiveBillCard
                                 key={b.id}
                                 bill={b}
@@ -333,6 +344,23 @@ export function AllBillsScreen({
                               />
                             ))}
                           </div>
+
+                          {settledBills.length > SETTLED_PREVIEW_LIMIT && (
+                            <button
+                              type="button"
+                              onClick={() => setShowAllSettled((prev) => !prev)}
+                              className="flex w-full items-center justify-center gap-[6px] rounded-[12px] border border-[#ececec] bg-[#fefef8] py-[11px] font-['Outfit'] text-[13px] font-medium text-[#054131] transition hover:border-[#a6bb18] hover:bg-[#f2f3e6] active:scale-[0.98]"
+                            >
+                              <span>
+                                {showAllSettled ? 'Tampilkan Lebih Sedikit' : 'Tampilkan Lebih Banyak'}
+                              </span>
+                              {!showAllSettled && hiddenSettledCount > 0 && (
+                                <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] bg-[#f2f3e6] px-[5px] font-['Outfit'] text-[11px] font-medium tabular-nums text-[#a6bb18]">
+                                  +{hiddenSettledCount}
+                                </span>
+                              )}
+                            </button>
+                          )}
                         </div>
                       )}
                     </>

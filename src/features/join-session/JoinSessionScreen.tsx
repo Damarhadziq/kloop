@@ -330,7 +330,7 @@ export function JoinSessionScreen({
               onClick={handleLockSession}
               className="flex w-full items-center justify-center rounded-[12px] bg-[#f2f3e6] py-[11px] font-['Outfit'] text-[14px] font-medium text-[#a6bb18] transition hover:bg-[#e8ead2] active:scale-[0.98]"
             >
-              Kunci Sesi & Masuk ke Mode Bayar
+              Kunci Sesi & Lihat Rincian
             </button>
           </div>
         </div>

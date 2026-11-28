@@ -3,10 +3,8 @@ import { BillSummarySkeleton, useSimulatedLoading } from '@/components/skeletons
 import { Badge, Icon, Img } from '@/components/ui'
 import { JoinCodeCard } from '@/features/join-session'
 import { ScanRoundButton } from '@/features/split-bill'
-import { MOCK_CURRENT_USER } from '@/services/auth.service'
 import { HOME_IMAGES, SCAN_ICONS, formatRupiah } from '@/services/bill.service'
-import type { Bill, BillParticipant, PaymentStatus } from '@/types'
-import { PaymentConfirmSheet } from './PaymentConfirmSheet'
+import type { Bill, PaymentStatus } from '@/types'
 
 export function BillSummaryScreen({
   bill,
@@ -14,7 +12,6 @@ export function BillSummaryScreen({
   onBack,
   onRemind,
   onTogglePaid,
-  onConfirmPayment,
   onSaveGuestToCircle,
   notify,
 }: {
@@ -23,7 +20,7 @@ export function BillSummaryScreen({
   onBack: () => void
   onRemind: (billId: string, name: string) => void
   onTogglePaid: (billId: string, name: string) => void
-  onConfirmPayment: (billId: string, name: string, status: PaymentStatus, proofUrl?: string) => void
+  onConfirmPayment?: (billId: string, name: string, status: PaymentStatus, proofUrl?: string) => void
   onSaveGuestToCircle?: (name: string) => void
   notify: (msg: string) => void
 }) {
@@ -39,17 +36,11 @@ export function BillSummaryScreen({
     [bill.participants],
   )
   const { isLoading } = useSimulatedLoading(true, 600, summaryAssets)
-  const [selectedParticipant, setSelectedParticipant] = useState<BillParticipant | null>(null)
   const [savedGuests, setSavedGuests] = useState<Record<string, boolean>>({})
 
   const paidCount = bill.participants.filter((p) => p.paid).length
   const totalCount = bill.participants.length
   const effectivePhase = paidCount === totalCount && totalCount > 0 ? 'settled' : bill.sessionPhase
-
-  const copyRekening = () => {
-    navigator.clipboard?.writeText(MOCK_CURRENT_USER.bankAccountNo.replace(/\s+/g, '')).catch(() => undefined)
-    notify('Nomor rekening berhasil disalin')
-  }
 
   const copyJoinCode = () => {
     navigator.clipboard?.writeText(bill.joinCode).catch(() => undefined)
@@ -82,7 +73,7 @@ export function BillSummaryScreen({
         <header className="flex items-center justify-between gap-[10px]">
           <ScanRoundButton label="Kembali ke beranda" icon={SCAN_ICONS.back} onClick={onBack} />
           <div className="flex min-w-0 flex-1 items-center justify-center gap-[6px]">
-            <h1 className="truncate font-['Outfit:Medium'] text-[18px] leading-[normal] font-medium tracking-[-0.2px] text-[#054131]">
+            <h1 className="truncate font-['Outfit'] text-[18px] leading-[normal] font-medium tracking-[-0.2px] text-[#054131]">
               Rincian Tagihan
             </h1>
             <Badge>{bill.splitMethod === 'equal' ? 'Bagi Rata' : 'Per Menu'}</Badge>
@@ -99,16 +90,16 @@ export function BillSummaryScreen({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-[4px]">
                   <Icon src={HOME_IMAGES.chefHat} size={18} />
-                  <p className="font-['Outfit:Medium'] text-[14px] leading-[normal] font-medium tracking-[-0.2px] whitespace-nowrap text-[#2233f5]">
+                  <p className="font-['Outfit'] text-[14px] leading-[normal] font-medium tracking-[-0.2px] whitespace-nowrap text-[#2233f5]">
                     {bill.category}
                   </p>
                 </div>
-                <p className="font-['Outfit:Regular'] text-[12px] leading-[normal] font-normal tracking-[-0.2px] whitespace-nowrap text-[#8e8e8e]">
+                <p className="font-['Outfit'] text-[12px] leading-[normal] font-normal tracking-[-0.2px] whitespace-nowrap text-[#8e8e8e]">
                   {bill.time}
                 </p>
               </div>
 
-              <div className="flex items-center justify-between gap-2 font-['Outfit:Medium'] leading-[normal] font-medium tracking-[-0.2px]">
+              <div className="flex items-center justify-between gap-2 font-['Outfit'] leading-[normal] font-medium tracking-[-0.2px]">
                 <p className="truncate text-[18px] text-[#054131]">{bill.title}</p>
                 <p className="shrink-0 text-[22px] tabular-nums text-[#054131]">{formatRupiah(bill.total)}</p>
               </div>
@@ -122,16 +113,16 @@ export function BillSummaryScreen({
               {/* Daftar Menu / Item Pesanan */}
               {bill.items && bill.items.length > 0 && (
                 <div className="flex flex-col gap-[8px]">
-                  <p className="font-['Outfit:Regular'] text-[12px] text-[#8e8e8e]">Daftar Item Pesanan</p>
+                  <p className="font-['Outfit'] text-[12px] text-[#8e8e8e]">Daftar Item Pesanan</p>
                   {bill.items.map((item) => (
                     <div key={item.id} className="flex items-center justify-between gap-[8px] text-[14px]">
                       <div className="flex min-w-0 items-center gap-[6px]">
-                        <span className="shrink-0 rounded-[4px] bg-[#f2f3e6] px-[6px] py-px font-['Outfit:Medium'] text-[12px] text-[#054131]">
+                        <span className="shrink-0 rounded-[4px] bg-[#f2f3e6] px-[6px] py-px font-['Outfit'] text-[12px] font-medium text-[#054131]">
                           {item.qty}x
                         </span>
-                        <span className="truncate font-['Outfit:Regular'] text-[#054131]">{item.name}</span>
+                        <span className="truncate font-['Outfit'] text-[#054131]">{item.name}</span>
                       </div>
-                      <span className="shrink-0 font-['Outfit:Regular'] tabular-nums text-[#054131]">
+                      <span className="shrink-0 font-['Outfit'] tabular-nums text-[#054131]">
                         {formatRupiah(item.price)}
                       </span>
                     </div>
@@ -156,7 +147,7 @@ export function BillSummaryScreen({
               )}
             </div>
 
-            {/* Kode Join Patungan (Fase 2: View & Bayar) */}
+            {/* Kode Join Patungan */}
             <JoinCodeCard
               joinCode={bill.joinCode}
               phase={effectivePhase}
@@ -165,26 +156,7 @@ export function BillSummaryScreen({
               onShareLink={shareJoinLink}
             />
 
-            {/* Info Rekening Talangan */}
-            <div className="flex w-full items-center justify-between gap-[12px] rounded-[12px] border border-[#ececec] bg-[#fefef8] p-[12px]">
-              <div className="flex min-w-0 flex-col gap-[4px]">
-                <p className="font-['Outfit:Regular'] text-[12px] text-[#8e8e8e]">
-                  Rekening Tujuan ({MOCK_CURRENT_USER.bankName} a.n. {MOCK_CURRENT_USER.fullName})
-                </p>
-                <p className="truncate font-['Outfit:SemiBold'] text-[16px] font-semibold tracking-[-0.2px] text-[#054131]">
-                  {MOCK_CURRENT_USER.bankAccountNo}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={copyRekening}
-                className="shrink-0 rounded-[8px] bg-[#f2f3e6] px-[14px] py-[8px] font-['Outfit:Medium'] text-[13px] font-medium text-[#a6bb18] transition hover:bg-[#e8ead2] active:scale-[0.98]"
-              >
-                Salin Rek
-              </button>
-            </div>
-
-            {/* Status Pembayaran Peserta */}
+            {/* Status Pembayaran Peserta (Konfirmasi langsung oleh yang menalangi tanpa menampilkan data rekening) */}
             <div className="flex flex-col gap-[12px]">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-[6px]">
@@ -196,7 +168,7 @@ export function BillSummaryScreen({
                   </span>
                 </div>
                 <span className="font-['Outfit'] text-[12px] text-[#a6bb18]">
-                  {paidCount === totalCount ? 'Semua sudah lunas' : `${totalCount - paidCount} belum bayar`}
+                  {paidCount === totalCount ? 'Semua sudah lunas' : `${totalCount - paidCount} belum lunas`}
                 </span>
               </div>
 
@@ -212,7 +184,7 @@ export function BillSummaryScreen({
                       <button
                         type="button"
                         onClick={() => onTogglePaid(bill.id, p.name)}
-                        title={p.paid ? 'Tandai belum lunas' : 'Tandai lunas'}
+                        title={p.paid ? 'Tandai belum lunas' : 'Konfirmasi sudah lunas'}
                         className="relative shrink-0 rounded-full transition hover:opacity-80"
                       >
                         <Icon src={p.avatarUrl} size={32} round />
@@ -220,7 +192,7 @@ export function BillSummaryScreen({
                       <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
                         <div className="flex items-center gap-[6px]">
                           <p
-                            className={`truncate font-['Outfit:Medium'] text-[14px] font-medium ${
+                            className={`truncate font-['Outfit'] text-[14px] font-medium ${
                               p.paid ? 'text-[#2acb70]' : 'text-[#054131]'
                             }`}
                           >
@@ -246,7 +218,7 @@ export function BillSummaryScreen({
                             </button>
                           )}
                         </div>
-                        <p className="font-['Outfit:Regular'] text-[13px] tabular-nums text-[#8e8e8e]">
+                        <p className="font-['Outfit'] text-[13px] tabular-nums text-[#8e8e8e]">
                           {formatRupiah(share)}
                         </p>
                       </div>
@@ -257,7 +229,7 @@ export function BillSummaryScreen({
                         <button
                           type="button"
                           onClick={() => onTogglePaid(bill.id, p.name)}
-                          className="rounded-[8px] bg-[#2acb70]/12 px-[10px] py-[6px] font-['Outfit:Medium'] text-[12px] font-medium text-[#2acb70] transition hover:bg-[#2acb70]/20"
+                          className="rounded-[8px] bg-[#2acb70]/12 px-[10px] py-[6px] font-['Outfit'] text-[12px] font-medium text-[#2acb70] transition hover:bg-[#2acb70]/20"
                         >
                           Sudah Lunas
                         </button>
@@ -275,15 +247,10 @@ export function BillSummaryScreen({
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
-                              setSelectedParticipant({
-                                ...p,
-                                totalOwed: share,
-                              })
-                            }
-                            className="rounded-[8px] bg-[#a6bb18] px-[10px] py-[6px] font-['Outfit:Medium'] text-[12px] font-medium whitespace-nowrap text-white transition hover:bg-[#97ab12] active:scale-[0.98]"
+                            onClick={() => onTogglePaid(bill.id, p.name)}
+                            className="rounded-[8px] bg-[#a6bb18] px-[10px] py-[6px] font-['Outfit'] text-[12px] font-medium whitespace-nowrap text-white transition hover:bg-[#97ab12] active:scale-[0.98]"
                           >
-                            Konfirmasi Bayar
+                            Konfirmasi
                           </button>
                         </>
                       )}
@@ -295,19 +262,6 @@ export function BillSummaryScreen({
           </div>
         )}
       </div>
-
-      <PaymentConfirmSheet
-        open={!!selectedParticipant}
-        billId={bill.id}
-        participant={selectedParticipant}
-        onClose={() => setSelectedParticipant(null)}
-        onConfirmed={(billId, name, status, proofUrl) => {
-          onConfirmPayment(billId, name, status, proofUrl)
-          notify(`Pembayaran ${name} dikonfirmasi lunas`)
-        }}
-        notify={notify}
-      />
     </div>
   )
 }
-

@@ -6,7 +6,7 @@ const CODE_LENGTH = 6
 
 const DEMO_CODES = [
   { code: 'KLP-888', desc: 'Sesi Terbuka (Pilih Menu)' },
-  { code: 'KLP-742', desc: 'Mode Bayar (Rincian)' },
+  { code: 'KLP-742', desc: 'Rincian Tagihan (Terkunci)' },
 ] as const
 
 export function JoinCodeSheet({
