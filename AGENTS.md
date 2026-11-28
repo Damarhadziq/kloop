@@ -19,8 +19,9 @@ Start with task-relevant files below. Follow the modular Feature-First boundarie
 - `src/types/index.ts` - Relational data models ready for Supabase integration (`UserProfile`, `Bill`, `BillItem`, `BillParticipant`, `Session`, `TalanganSummary`, `PaymentStatus`, `SplitMethod`)
 - `src/lib/supabase.ts` - Supabase client configuration placeholder reading `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`)
 - `src/services/` - Asynchronous data & auth service layer (currently backed by structured mock data + simulated Promise delays, ready to swap with Supabase queries without touching UI components):
+  - `src/services/index.ts` - Service barrel export
   - `src/services/auth.service.ts` - `login`, `registerUser`, `verifyOtp`, `requestPasswordReset`, `resetPassword`, session persistence helpers
-  - `src/services/bill.service.ts` - `getActiveBills`, `getCircleFriends`, `getTalanganSummary`, `parseScannedReceipt`, `createBill`, `verifyPayment`, `formatRupiah`, and asset registries
+  - `src/services/bill.service.ts` - `getActiveBills`, `getCircleFriends`, `getTalanganSummary`, `parseScannedReceipt`, `createBill`, `verifyPayment`, `generateJoinCode`, `findBillByJoinCode`, `recalculateBillShares`, `formatRupiah`, and asset registries
   - `src/services/scanner.service.ts` - Real-time camera frame analyzer (`analyzeVideoFrame`), pixel/edge receipt validator (`analyzeReceiptImage`), OCR receipt draft builder, and simulation presets (`SCAN_SIMULATION_PRESETS`)
 - `src/components/ui/` - Atomic, reusable UI primitives and motion hooks:
   - `Avatar.tsx` (`Avatar`, `Icon`)
@@ -62,8 +63,12 @@ Start with task-relevant files below. Follow the modular Feature-First boundarie
   - `ManualInputSheet.tsx` - Quick manual expense bottom sheet with link to per-menu split
   - `SplitBillScreen.tsx` - Interactive bill split editor (`Per Menu` vs `Bagi Rata` tabs, friend avatar assignment per item, tax/service calculation)
 - `src/features/bill-summary/` - Bill breakdown & payment verification:
-  - `BillSummaryScreen.tsx` - Detailed bill items, bank account info, and participant payment status list
+  - `BillSummaryScreen.tsx` - Detailed bill items, shareable Join Code card, bank account info, and participant payment status list (with 1-tap `+ Circle` for guests)
   - `PaymentConfirmSheet.tsx` - Payment confirmation bottom sheet (Option A: Bank Transfer / QRIS / Cash + proof upload)
+- `src/features/join-session/` - Hybrid 2-phase Join Code flow (`open` self-claim → `locked` payment):
+  - `JoinCodeSheet.tsx` - Bottom sheet to join a bill via 6-character code (`KLP-XXX`) without adding to Circle first
+  - `JoinSessionScreen.tsx` - Phase 1 open self-claim room where participants tap ordered menu items and transition to Phase 2 payment
+  - `JoinCodeCard.tsx` - Reusable Join Code display card with Copy & Share Link actions
 
 ## Design Tokens & Strict UI Constraints
 

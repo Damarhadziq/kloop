@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { BillSummarySkeleton, useSimulatedLoading } from '@/components/skeletons'
 import { Badge, Icon, Img } from '@/components/ui'
+import { JoinCodeCard } from '@/features/join-session'
 import { ScanRoundButton } from '@/features/split-bill'
 import { MOCK_CURRENT_USER } from '@/services/auth.service'
 import { HOME_IMAGES, SCAN_ICONS, formatRupiah } from '@/services/bill.service'
@@ -14,6 +15,7 @@ export function BillSummaryScreen({
   onRemind,
   onTogglePaid,
   onConfirmPayment,
+  onSaveGuestToCircle,
   notify,
 }: {
   bill: Bill
@@ -22,6 +24,7 @@ export function BillSummaryScreen({
   onRemind: (billId: string, name: string) => void
   onTogglePaid: (billId: string, name: string) => void
   onConfirmPayment: (billId: string, name: string, status: PaymentStatus, proofUrl?: string) => void
+  onSaveGuestToCircle?: (name: string) => void
   notify: (msg: string) => void
 }) {
   const summaryAssets = useMemo(
@@ -37,13 +40,39 @@ export function BillSummaryScreen({
   )
   const { isLoading } = useSimulatedLoading(true, 600, summaryAssets)
   const [selectedParticipant, setSelectedParticipant] = useState<BillParticipant | null>(null)
+  const [savedGuests, setSavedGuests] = useState<Record<string, boolean>>({})
 
   const paidCount = bill.participants.filter((p) => p.paid).length
   const totalCount = bill.participants.length
+  const effectivePhase = paidCount === totalCount && totalCount > 0 ? 'settled' : bill.sessionPhase
 
   const copyRekening = () => {
     navigator.clipboard?.writeText(MOCK_CURRENT_USER.bankAccountNo.replace(/\s+/g, '')).catch(() => undefined)
     notify('Nomor rekening berhasil disalin')
+  }
+
+  const copyJoinCode = () => {
+    navigator.clipboard?.writeText(bill.joinCode).catch(() => undefined)
+    notify(`Kode ${bill.joinCode} berhasil disalin`)
+  }
+
+  const shareJoinLink = () => {
+    const shareUrl = `${window.location.origin}/?join=${bill.joinCode}`
+    if (navigator.share) {
+      navigator
+        .share({
+          title: `Tagihan ${bill.title} di Kloop`,
+          text: `Cek rincian tagihan "${bill.title}" pakai kode ${bill.joinCode}`,
+          url: shareUrl,
+        })
+        .catch(() => {
+          navigator.clipboard?.writeText(shareUrl).catch(() => undefined)
+          notify('Link patungan berhasil disalin')
+        })
+    } else {
+      navigator.clipboard?.writeText(shareUrl).catch(() => undefined)
+      notify('Link patungan berhasil disalin')
+    }
   }
 
   return (
@@ -127,6 +156,15 @@ export function BillSummaryScreen({
               )}
             </div>
 
+            {/* Kode Join Patungan (Fase 2: View & Bayar) */}
+            <JoinCodeCard
+              joinCode={bill.joinCode}
+              phase={effectivePhase}
+              title={bill.title}
+              onCopyCode={copyJoinCode}
+              onShareLink={shareJoinLink}
+            />
+
             {/* Info Rekening Talangan */}
             <div className="flex w-full items-center justify-between gap-[12px] rounded-[12px] border border-[#ececec] bg-[#fefef8] p-[12px]">
               <div className="flex min-w-0 flex-col gap-[4px]">
@@ -149,10 +187,15 @@ export function BillSummaryScreen({
             {/* Status Pembayaran Peserta */}
             <div className="flex flex-col gap-[12px]">
               <div className="flex items-center justify-between">
-                <h2 className="font-['Outfit:Medium'] text-[16px] font-medium text-[#054131]">
-                  Status Peserta ({paidCount}/{totalCount} Lunas)
-                </h2>
-                <span className="font-['Outfit:Regular'] text-[12px] text-[#a6bb18]">
+                <div className="flex items-center gap-[6px]">
+                  <h2 className="font-['Outfit'] text-[16px] font-medium text-[#054131]">
+                    Status Peserta
+                  </h2>
+                  <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] bg-[#f2f3e6] px-[5px] text-center font-['Outfit'] text-[11px] font-medium tabular-nums text-[#a6bb18]">
+                    {paidCount}/{totalCount}
+                  </span>
+                </div>
+                <span className="font-['Outfit'] text-[12px] text-[#a6bb18]">
                   {paidCount === totalCount ? 'Semua sudah lunas' : `${totalCount - paidCount} belum bayar`}
                 </span>
               </div>
@@ -189,6 +232,18 @@ export function BillSummaryScreen({
                                 <Img src={HOME_IMAGES.verified} alt="Lunas" skeleton="rounded-full" />
                               </span>
                             </span>
+                          )}
+                          {p.isGuest && !savedGuests[p.name] && onSaveGuestToCircle && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSavedGuests((prev) => ({ ...prev, [p.name]: true }))
+                                onSaveGuestToCircle(p.name)
+                              }}
+                              className="shrink-0 rounded-[4px] bg-[#f2f3e6] px-[5px] py-[1px] font-['Outfit'] text-[10px] font-medium text-[#a6bb18] transition hover:bg-[#e8ead2] active:scale-[0.95]"
+                            >
+                              + Circle
+                            </button>
                           )}
                         </div>
                         <p className="font-['Outfit:Regular'] text-[13px] tabular-nums text-[#8e8e8e]">

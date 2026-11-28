@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { HomeDashboardSkeleton } from '@/components/skeletons'
 import { ConfirmModal, Icon, PullToRefresh, preloadImages, screenClass, useSwitch } from '@/components/ui'
 import { BillSummaryScreen } from '@/features/bill-summary'
+import { JoinCodeSheet, JoinSessionScreen } from '@/features/join-session'
 import {
   JenisSheet,
   LoadingScreen,
@@ -19,6 +20,7 @@ import {
   INITIAL_TALANGAN,
   SCAN_ASSETS,
   createBill,
+  findBillByJoinCode,
   formatRupiah,
   getActiveBills,
   type CircleName,
@@ -33,7 +35,7 @@ import { InstallAppSheet } from './InstallAppSheet'
 import { ProfileMenu } from './ProfileMenu'
 import { StatusTalanganCard } from './StatusTalanganCard'
 
-type AppScreen = 'home' | 'all-bills' | 'scan' | 'loading' | 'split-bill' | 'bill-summary'
+type AppScreen = 'home' | 'all-bills' | 'scan' | 'loading' | 'split-bill' | 'bill-summary' | 'join-session'
 
 export function HomeDashboard({
   session,
@@ -60,6 +62,9 @@ export function HomeDashboard({
   const [prevScreenBeforeSummary, setPrevScreenBeforeSummary] = useState<'home' | 'all-bills'>('home')
   const [profileOpen, setProfileOpen] = useState(false)
   const [installOpen, setInstallOpen] = useState(false)
+  const [joinSheetOpen, setJoinSheetOpen] = useState(false)
+  const [joinSearching, setJoinSearching] = useState(false)
+  const [joinError, setJoinError] = useState('')
   const [tagihanPaid, setTagihanPaid] = useState(false)
 
   const [selectedBillId, setSelectedBillId] = useState<string>(INITIAL_BILLS[0].id)
@@ -252,13 +257,74 @@ export function HomeDashboard({
   }, [scanAnalysis, setToast])
 
   const handleSaveSplitBill = async (input: CreateBillInput) => {
-    const created = await createBill(input, 200)
+    const created = await createBill(
+      {
+        ...input,
+        hostName: session.name || 'Damar',
+      },
+      200,
+    )
     setBills((bs) => [created, ...bs])
     setSelectedBillId(created.id)
     setPrevScreenBeforeSummary('home')
-    setScreen('bill-summary')
-    setToast('Tagihan berhasil dibuat')
+    if (created.sessionPhase === 'open') {
+      setScreen('join-session')
+      setToast(`Sesi terbuka dibuat • Kode ${created.joinCode}`)
+    } else {
+      setScreen('bill-summary')
+      setToast(`Tagihan dibuat • Kode ${created.joinCode}`)
+    }
   }
+
+  const handleJoinByCode = useCallback(
+    async (rawCode: string) => {
+      setJoinSearching(true)
+      setJoinError('')
+      const found = await findBillByJoinCode(rawCode, bills)
+      setJoinSearching(false)
+      if (!found) {
+        setJoinError(`Kode "${rawCode}" tidak ditemukan. Coba KLP-888 atau KLP-742.`)
+        return
+      }
+      setBills((curr) => (curr.some((b) => b.id === found.id) ? curr : [found, ...curr]))
+      setSelectedBillId(found.id)
+      setPrevScreenBeforeSummary('home')
+      setJoinSheetOpen(false)
+      if (found.sessionPhase === 'open') {
+        setScreen('join-session')
+        setToast(`Berhasil gabung sesi "${found.title}"`)
+      } else {
+        setScreen('bill-summary')
+        setToast(`Membuka rincian "${found.title}"`)
+      }
+    },
+    [bills, setToast],
+  )
+
+  const handleUpdateJoinedBill = (updated: Bill) => {
+    setBills((curr) => curr.map((b) => (b.id === updated.id ? updated : b)))
+  }
+
+  const handleLockJoinedSession = (locked: Bill) => {
+    setBills((curr) => curr.map((b) => (b.id === locked.id ? locked : b)))
+    setSelectedBillId(locked.id)
+    setPrevScreenBeforeSummary('home')
+    setScreen('bill-summary')
+    setToast(`Sesi dikunci • Kode ${locked.joinCode} siap untuk pembayaran`)
+  }
+
+  const handleSaveGuestToCircle = (name: string) => {
+    setToast(`${name} disimpan ke Circle Kamu`)
+  }
+
+  // Support deep-link join via URL query param (?join=KLP-888)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const code = params.get('join')
+    if (!code) return
+    window.history.replaceState({}, '', window.location.pathname)
+    handleJoinByCode(code)
+  }, [handleJoinByCode])
 
   const handleRefreshDashboard = useCallback(async () => {
     setIsLoadingDashboard(true)
@@ -332,6 +398,24 @@ export function HomeDashboard({
         />
       </div>
     )
+  } else if (shownScreen === 'join-session') {
+    const activeBill = bills.find((b) => b.id === selectedBillId) ?? bills[0]
+    if (activeBill) {
+      screenContent = (
+        <div key="join-session" className={screenClass(leaving)}>
+          <JoinSessionScreen
+            bill={activeBill}
+            currentUserName={session.name || 'Damar'}
+            circle={circle}
+            onBack={() => setScreen('home')}
+            onUpdateBill={handleUpdateJoinedBill}
+            onLockToPayment={handleLockJoinedSession}
+            onAddHostToCircle={handleSaveGuestToCircle}
+            notify={setToast}
+          />
+        </div>
+      )
+    }
   } else if (shownScreen === 'bill-summary') {
     const activeBill = bills.find((b) => b.id === selectedBillId) ?? bills[0]
     if (activeBill) {
@@ -344,6 +428,7 @@ export function HomeDashboard({
             onRemind={remindParticipant}
             onTogglePaid={togglePaid}
             onConfirmPayment={confirmParticipantPayment}
+            onSaveGuestToCircle={handleSaveGuestToCircle}
             notify={setToast}
           />
         </div>
@@ -358,7 +443,7 @@ export function HomeDashboard({
       {screenContent ?? (
         <PullToRefresh
           onRefresh={handleRefreshDashboard}
-          disabled={sheetOpen || jenisOpen || installOpen || profileOpen || confirmState.open}
+          disabled={sheetOpen || jenisOpen || installOpen || joinSheetOpen || profileOpen || confirmState.open}
         >
           <div key="home" className={`min-h-dvh w-full bg-white text-[#054131] ${screenClass(leaving)}`}>
           <div className="mx-auto flex w-full max-w-[430px] flex-col gap-[24px] pb-[48px]">
@@ -406,7 +491,13 @@ export function HomeDashboard({
                   />
 
                   {/* New expense CTA */}
-                  <HeroActionCard onOpenJenis={openJenis} />
+                  <HeroActionCard
+                    onOpenJenis={openJenis}
+                    onOpenJoinCode={() => {
+                      setJoinError('')
+                      setJoinSheetOpen(true)
+                    }}
+                  />
                 </div>
 
                 <div className="stagger flex flex-col gap-[40px]">
@@ -462,6 +553,17 @@ export function HomeDashboard({
           />
 
           <JenisSheet open={jenisOpen} mode={jenisMode} onClose={() => setJenisOpen(false)} onSelect={selectJenis} />
+
+          <JoinCodeSheet
+            open={joinSheetOpen}
+            onClose={() => {
+              setJoinSheetOpen(false)
+              setJoinError('')
+            }}
+            onSubmitCode={handleJoinByCode}
+            isSearching={joinSearching}
+            errorMessage={joinError}
+          />
 
           <InstallAppSheet open={installOpen} onClose={() => setInstallOpen(false)} notify={setToast} />
         </div>

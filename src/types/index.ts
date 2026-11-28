@@ -2,6 +2,9 @@ export type PaymentStatus = 'unpaid' | 'waiting_verification' | 'settled'
 
 export type BillStatus = 'draft' | 'active' | 'settled'
 
+/** Hybrid 2-phase join session lifecycle: open (self-claim) -> locked (view & pay) -> settled */
+export type SessionPhase = 'open' | 'locked' | 'settled'
+
 export type SplitMethod = 'equal' | 'per_item'
 
 export type InputMode = 'manual' | 'scan'
@@ -37,11 +40,18 @@ export interface BillParticipant {
   proofImageUrl?: string
   /** Computed convenience flag (`paymentStatus === 'settled'`) for UI toggles */
   paid: boolean
+  /** True when joined via Join Code without being in the host's Circle first */
+  isGuest?: boolean
 }
 
 export interface Bill {
   id: string
   creatorId: string
+  hostName?: string
+  /** 6-char shareable room code (e.g. "KLP-742") for zero-friction joining */
+  joinCode: string
+  sessionPhase: SessionPhase
+  allowSelfClaim?: boolean
   title: string
   category: string
   totalAmount: number
